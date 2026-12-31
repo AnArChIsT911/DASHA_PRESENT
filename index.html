@@ -19,7 +19,7 @@
   <meta property="og:image" content="https://anarchist911.github.io/DASHA_PRESENT/preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Чёрный терминал: сердце из переводов «я люблю тебя» и строки «С Новым Годом», «Я тебя люблю»">
+  <meta property="og:image:alt" content="Чёрный терминал: сердце из переводов и строки «С Новым Годом», «Я тебя люблю»">
   <meta name="twitter:card" content="summary_large_image">
   <title>Для Даши — С Новым Годом</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23000'/%3E%3Ctext x='10' y='72' font-family='monospace' font-size='64' fill='%23a8e6b2'%3E%3E%3C/text%3E%3C/svg%3E">
@@ -267,6 +267,21 @@ button { font: inherit; color: inherit; }
   flex: 0 0 auto;
 }
 .final-line.active .cursor-f { display: inline-block; }
+.final-heart {
+  display: none;
+  margin-left: 0.16em;
+  color: #ff6b7a;
+  font-size: 0.9em;
+  line-height: 1;
+}
+#loveLine.done .final-heart {
+  display: inline-block;
+  animation: heartIn 0.35s ease-out both;
+}
+@keyframes heartIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 .noscript {
   position: fixed;
@@ -321,12 +336,12 @@ button { font: inherit; color: inherit; }
       </div>
     </section>
 
-    <div id="scenePrompt" aria-hidden="true"><span class="sp-user">dasha@love</span> <span class="sp-dim">~</span> <span class="sp-dim">%</span> hands --mode <span id="promptMode">love</span><span class="sp-comment">  # tap: next</span></div>
+    <div id="scenePrompt" aria-hidden="true"><span class="sp-user">dasha@local</span> <span class="sp-dim">~</span> <span class="sp-dim">%</span> hands --mode <span id="promptMode">love</span><span class="sp-comment">  # tap: next</span></div>
 
     <section id="final" aria-label="С Новым Годом">
       <div class="final-copy" id="finalCopy">
         <h1 id="nyTitle" class="final-line" aria-label="С Новым Годом"><span class="prompt-mark" aria-hidden="true">&gt;</span><span id="nyTyped" class="typed"></span><span id="titleCursor" class="cursor-f" aria-hidden="true"></span></h1>
-        <p id="loveLine" class="final-line" aria-label="Я тебя люблю"><span class="prompt-mark" aria-hidden="true">&gt;</span><span id="loveTyped" class="typed"></span><span id="loveCursor" class="cursor-f" aria-hidden="true"></span></p>
+        <p id="loveLine" class="final-line" aria-label="Я тебя люблю ♥"><span class="prompt-mark" aria-hidden="true">&gt;</span><span id="loveTyped" class="typed"></span><span id="loveHeart" class="final-heart" aria-hidden="true">♥</span><span id="loveCursor" class="cursor-f" aria-hidden="true"></span></p>
       </div>
     </section>
 
@@ -371,9 +386,8 @@ button { font: inherit; color: inherit; }
   const BOOT_ROWS = [
     { label: 'ядро', val: 'OK' },
     { label: 'память 2026', val: '100%' },
-    { label: 'датчик сердца', val: '100%' },
-    { label: 'калибровка нежности', val: '∞' },
-    { label: 'подарок для Даши', val: 'готов' }
+    { label: 'профиль', val: 'Даша' },
+    { label: 'режим', val: 'offline' }
   ];
 
   /* ---------- 96 языков, 4 страницы сердца ---------- */
@@ -1522,6 +1536,7 @@ button { font: inherit; color: inherit; }
     els.nyTyped.textContent = '';
     els.loveTyped._n = -1;
     els.loveTyped.textContent = '';
+    els.loveLine.classList.remove('done');
     els.scenePrompt.classList.remove('show');
   }
 
@@ -1567,6 +1582,7 @@ button { font: inherit; color: inherit; }
     els.nyTitle.classList.toggle('active', t >= FINAL_TITLE && t < FINAL_LOVE);
     els.loveLine.classList.toggle('in', t >= FINAL_LOVE);
     els.loveLine.classList.toggle('active', t >= FINAL_LOVE);
+    els.loveLine.classList.toggle('done', loveCount >= LOVE_TEXT.length);
     updateAudioEvents(t, titleCount, loveCount);
   }
 
@@ -1642,14 +1658,14 @@ button { font: inherit; color: inherit; }
   function makePrompt() {
     const s = document.createElement('span');
     s.className = 'prompt';
-    s.innerHTML = 'dasha@love <span class="tilde">~</span> <span class="pct">%</span> ';
+    s.innerHTML = 'dasha@local <span class="tilde">~</span> <span class="pct">%</span> ';
     return s;
   }
 
   function appendBootHeader() {
     const html = `
-      <div class="boot-head"><span class="boot-logo">LOVE_OS</span> <span class="boot-ver">v2.7.0</span> <span class="boot-tag">// DASHA EDITION</span></div>
-      <div class="boot-sub">&gt; инициализация персональной системы любви...</div>
+      <div class="boot-head"><span class="boot-logo">DASHA_OS</span> <span class="boot-ver">v2.7.0</span> <span class="boot-tag">// NEW YEAR EDITION</span></div>
+      <div class="boot-sub">&gt; инициализация персональной системы...</div>
       <div class="boot-rule"></div>`;
     const wrap = document.createElement('div');
     wrap.innerHTML = html;
@@ -1763,7 +1779,7 @@ button { font: inherit; color: inherit; }
       appendBootRow(i, false, 0);
       Sound.ok(74 + i * 2, 0.035);
       autoScroll();
-      await sleep([125, 140, 135, 150, 165][i]);
+      await sleep([125, 140, 135, 150][i] || 140);
     }
     if (!alive()) return;
 
@@ -1819,11 +1835,11 @@ button { font: inherit; color: inherit; }
     cmd2.className = 'cmd';
     els.afterLine.appendChild(cmd2);
     autoScroll();
-    await typeInto(cmd2, './love --show', 18, run, () => introState.fast.outro);
+    await typeInto(cmd2, './heart --show', 18, run, () => introState.fast.outro);
     if (!alive()) return;
     const note = document.createElement('div');
     note.className = 'outro-note';
-    note.innerHTML = '<span class="note-heart">&gt;</span> открываю сердце...';
+    note.innerHTML = '<span class="note-heart">&gt;</span> запуск сцены...';
     els.afterLine.appendChild(note);
     autoScroll();
     Sound.chime(69, 0.045, 1.4);

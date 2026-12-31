@@ -149,6 +149,15 @@ button { font: inherit; color: inherit; }
 .prompt .tilde { color: var(--amber); }
 .prompt .pct { color: var(--dim); font-weight: 400; }
 .cmd { color: var(--ink); }
+.cmd-cursor {
+  display: inline-block;
+  width: 0.56em;
+  height: 1.06em;
+  margin-left: 2px;
+  vertical-align: -0.19em;
+  background: var(--green);
+  animation: blink 1.05s steps(2, start) infinite;
+}
 .letter-wrap { display: none; margin-top: 2px; }
 .letter { color: var(--ink); }
 .letter .greet { color: var(--green); font-weight: 600; }
@@ -306,7 +315,7 @@ button { font: inherit; color: inherit; }
   #scenePrompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 7px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cursor, .cursor-f { animation: none; }
+  .cursor, .cursor-f, .cmd-cursor { animation: none; }
   .boot-head, .boot-sub, .boot-rule, .boot-line, .outro-note { animation: none; opacity: 1; transform: none; }
 }
 
@@ -1812,12 +1821,11 @@ button { font: inherit; color: inherit; }
     Sound.chime(74, 0.075, 1.7);
 
     introState.phase = 'pause';
-    // Даём спокойно дочитать письмо до конца, прежде чем уходить в сцену.
-    await sleep(9000);
+    // Даём письму осесть и сразу показываем следующую команду с курсором,
+    // чтобы было понятно: дальше ещё сцена, а не конец.
+    await sleep(450);
     if (!alive()) return;
 
-    introState.phase = 'outro';
-    introState.fast.outro = false;
     els.afterLine.style.display = 'block';
     els.afterLine.innerHTML = '';
     els.afterLine.appendChild(makePrompt());
@@ -1825,17 +1833,30 @@ button { font: inherit; color: inherit; }
     cmd2.className = 'cmd';
     els.afterLine.appendChild(cmd2);
     autoScroll();
-    await typeInto(cmd2, './heart --show', 18, run, () => introState.fast.outro);
+    els.cursor.style.display = 'none';
+    await typeInto(cmd2, './heart --show', 18, run, () => false);
     if (!alive()) return;
+    const cmdCursor = document.createElement('span');
+    cmdCursor.className = 'cmd-cursor';
+    cmdCursor.setAttribute('aria-hidden', 'true');
+    els.afterLine.appendChild(cmdCursor);
+    autoScroll();
+
+    // Пауза на дочитывание письма; в это время в терминале уже видна следующая команда.
+    await sleep(6000);
+    if (!alive()) return;
+    cmdCursor.remove();
+    introState.phase = 'outro';
+    introState.fast.outro = false;
     const note = document.createElement('div');
     note.className = 'outro-note';
     note.innerHTML = '<span class="note-heart">&gt;</span> запуск сцены...';
     els.afterLine.appendChild(note);
     autoScroll();
     Sound.chime(69, 0.065, 1.4);
-    await sleep(introState.fast.outro ? 180 : 480);
-    if (!alive()) return;
     introState.phase = 'done';
+    await sleep(480);
+    if (!alive()) return;
     enterHandsFromIntro();
   }
 

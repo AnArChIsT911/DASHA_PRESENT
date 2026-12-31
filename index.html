@@ -1812,7 +1812,8 @@ button { font: inherit; color: inherit; }
     Sound.chime(74, 0.075, 1.7);
 
     introState.phase = 'pause';
-    await sleep(1000);
+    // Даём спокойно дочитать письмо до конца, прежде чем уходить в сцену.
+    await sleep(9000);
     if (!alive()) return;
 
     introState.phase = 'outro';

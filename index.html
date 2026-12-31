@@ -196,6 +196,23 @@ button { font: inherit; color: inherit; }
 #promptMode { color: var(--green-bright); }
 .sp-comment { color: var(--dimmer); }
 
+/* ============ ПОДСКАЗКА ЗВУКА ============ */
+#soundHint {
+  position: absolute;
+  z-index: 21;
+  left: calc(env(safe-area-inset-left, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  font: 400 clamp(10px, 2.8vw, 12px)/1.4 var(--mono);
+  color: var(--amber);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+#soundHint.show { opacity: 1; animation: hintPulse 2s ease-in-out infinite; }
+#soundHint .sh-dim { color: var(--dim); }
+@keyframes hintPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
 /* ============ ФИНАЛ ============ */
 #final {
   position: absolute;
@@ -294,6 +311,7 @@ button { font: inherit; color: inherit; }
   .cmdline { margin-top: 9px; }
   .final-copy { gap: 8px; padding: 0 10px; }
   #scenePrompt { left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 11px); }
+  #soundHint { left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 11px); }
 }
 @media (max-width: 370px) {
   .console { font-size: 12px; }
@@ -304,9 +322,11 @@ button { font: inherit; color: inherit; }
   .console { font-size: 12.4px; line-height: 1.55; }
   .final-copy { gap: 6px; padding: 0 16px; }
   #scenePrompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 7px); }
+  #soundHint { bottom: calc(env(safe-area-inset-bottom, 0px) + 7px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cursor, .cursor-f { animation: none; }
+  #soundHint.show { animation: none; opacity: 1; }
   .boot-head, .boot-sub, .boot-rule, .boot-line, .outro-note { animation: none; opacity: 1; transform: none; }
 }
 
@@ -326,6 +346,7 @@ button { font: inherit; color: inherit; }
     </section>
 
     <div id="scenePrompt" aria-hidden="true"><span class="sp-user">dasha@local</span> <span class="sp-dim">~</span> <span class="sp-dim">%</span> hands --mode <span id="promptMode"></span><span class="sp-comment">  # tap: next</span></div>
+    <div id="soundHint" aria-hidden="true"><span class="sh-dim">[ звук ]</span> <span id="soundHintText">тап → вкл</span></div>
 
     <section id="final" aria-label="Финал">
       <div class="final-copy" id="finalCopy">
@@ -463,10 +484,10 @@ button { font: inherit; color: inherit; }
         this.master = master;
 
         const music = ctx.createGain();
-        music.gain.value = 0.34;
+        music.gain.value = 0.62;
         this.musicBus = music;
         const sfx = ctx.createGain();
-        sfx.gain.value = 0.85;
+        sfx.gain.value = 1.1;
         this.sfxBus = sfx;
 
         const conv = ctx.createConvolver();
@@ -492,6 +513,17 @@ button { font: inherit; color: inherit; }
         music.connect(master);
         music.connect(revIn);
         sfx.connect(master);
+
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.5;
+        master.connect(analyser);
+        this.analyser = analyser;
+
+        // Если контекст запустится позже (Android/WebView иногда будят его после жеста) — стартуем музыку.
+        ctx.onstatechange = () => {
+          if (this.ctx && this.ctx.state === 'running') this.onRunning();
+        };
 
         const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.8), ctx.sampleRate);
         const nd = nb.getChannelData(0);
@@ -520,15 +552,13 @@ button { font: inherit; color: inherit; }
         const now = this.ctx.currentTime;
         this.master.gain.cancelScheduledValues(now);
         this.master.gain.setValueAtTime(0.0001, now);
-        this.master.gain.exponentialRampToValueAtTime(this.muted ? 0.0001 : 0.9, now + 0.7);
+        this.master.gain.exponentialRampToValueAtTime(this.muted ? 0.0001 : 1.0, now + 0.7);
       } catch (e) {}
       this.updateBoot();
       this.startMusic();
-      this.chime(74, 0.07, 2.2);
+      this.chime(74, 0.1, 2.2);
     },
     autoTry() {
-      const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
-      if (touch) return;
       this.unlock();
     },
     toggleMute() {
@@ -537,7 +567,7 @@ button { font: inherit; color: inherit; }
         try {
           const now = this.ctx.currentTime;
           this.master.gain.cancelScheduledValues(now);
-          this.master.gain.setTargetAtTime(this.muted ? 0.0001 : 0.9, now, 0.06);
+          this.master.gain.setTargetAtTime(this.muted ? 0.0001 : 1.0, now, 0.06);
         } catch (e) {}
       }
       this.updateBoot();
@@ -548,14 +578,28 @@ button { font: inherit; color: inherit; }
     },
     updateBoot() {
       const el = this.bootEl;
-      if (!el) return;
-      const ok = el.querySelector('.ok');
-      const val = el.querySelector('.val');
-      if (!ok || !val) return;
-      if (!this.ready && this.unavailable) { ok.textContent = '[ -- ]'; val.textContent = 'нет звука'; }
-      else if (!this.ready) { ok.textContent = '[ .. ]'; val.textContent = 'тап → вкл'; }
-      else if (this.muted) { ok.textContent = '[ -- ]'; val.textContent = 'выкл'; }
-      else { ok.textContent = '[ OK ]'; val.textContent = 'вкл'; }
+      if (el) {
+        const ok = el.querySelector('.ok');
+        const val = el.querySelector('.val');
+        if (ok && val) {
+          if (!this.ready && this.unavailable) { ok.textContent = '[ -- ]'; val.textContent = 'нет звука'; }
+          else if (!this.ready) { ok.textContent = '[ .. ]'; val.textContent = 'тап → вкл'; }
+          else if (this.muted) { ok.textContent = '[ -- ]'; val.textContent = 'выкл'; }
+          else { ok.textContent = '[ OK ]'; val.textContent = 'вкл'; }
+        }
+      }
+      this.updateHint();
+    },
+    updateHint() {
+      const el = document.getElementById('soundHint');
+      const tx = document.getElementById('soundHintText');
+      if (!el || !tx) return;
+      const intro = document.getElementById('intro');
+      const inIntro = !!intro && !intro.classList.contains('hidden') && !intro.classList.contains('leaving');
+      const show = inIntro && (!this.ready || this.muted || this.unavailable);
+      el.classList.toggle('show', show);
+      if (!show) return;
+      tx.textContent = this.unavailable ? 'нет звука' : this.muted ? 'выкл' : 'тап → вкл';
     },
     startMusic() {
       if (this.musicStarted || !this.ready) return;
@@ -586,12 +630,12 @@ button { font: inherit; color: inherit; }
       ];
       const chord = chords[Math.floor(step / 8) % chords.length];
       const pos = step % 8;
-      this.pluck(time, chord.arp[pos], 0.13, 1.25);
+      this.pluck(time, chord.arp[pos], 0.21, 1.25);
       if (pos === 0) {
-        for (const n of chord.pad) this.pad(time, n, 4.15, 0.026);
-        this.bass(time, chord.root, 3.7, 0.1);
+        for (const n of chord.pad) this.pad(time, n, 4.15, 0.04);
+        this.bass(time, chord.root, 3.7, 0.18);
       }
-      if (pos === 4) this.pluck(time + 0.02, chord.mel, 0.065, 2.0);
+      if (pos === 4) this.pluck(time + 0.02, chord.mel, 0.11, 2.0);
     },
     pluck(time, midi, vol, dur, bus) {
       try {
@@ -679,7 +723,7 @@ button { font: inherit; color: inherit; }
         o.stop(time + dur + 0.05);
       } catch (e) {}
     },
-    tick(vol = 0.025) {
+    tick(vol = 0.035) {
       if (!this.ready || this.muted) return;
       try {
         const ctx = this.ctx, t = ctx.currentTime;
@@ -741,7 +785,7 @@ button { font: inherit; color: inherit; }
         o2.stop(time + dur + 0.08);
       } catch (e) {}
     },
-    ok(midi = 76, vol = 0.045) {
+    ok(midi = 76, vol = 0.06) {
       if (!this.ready || this.muted) return;
       this.chime(midi, vol, 0.5);
     },
@@ -772,42 +816,42 @@ button { font: inherit; color: inherit; }
     },
     mode(m) {
       if (!this.ready || this.muted) return;
-      this.tick(0.035);
+      this.tick(0.045);
       const note = m === 'love' ? 74 : m === 'random' ? 69 : 62;
-      this.chime(note, 0.055, 0.55);
+      this.chime(note, 0.075, 0.55);
       if (m === 'random') this.whoosh(0.35, 0.035, 600, 1800);
     },
     startScene() {
       if (!this.ready || this.muted) return;
-      this.chime(69, 0.055, 1.6);
+      this.chime(69, 0.075, 1.6);
       this.whoosh(1.2, 0.05, 150, 600);
     },
     formation() {
       if (!this.ready || this.muted) return;
       this.whoosh(1.8, 0.06, 120, 520);
-      this.chime(74, 0.05, 1.8);
+      this.chime(74, 0.07, 1.8);
     },
     heartReady() {
       if (!this.ready || this.muted) return;
-      this.chime(74, 0.055, 2.2);
-      this.chime(81, 0.038, 2.4, 0.12);
-      this.chime(66, 0.04, 2.2, 0.04);
+      this.chime(74, 0.075, 2.2);
+      this.chime(81, 0.055, 2.4, 0.12);
+      this.chime(66, 0.055, 2.2, 0.04);
     },
     page(i) {
       if (!this.ready || this.muted) return;
       this.whoosh(0.9, 0.035, 280, 900);
       const notes = [74, 78, 79, 76];
-      this.chime(notes[i % notes.length], 0.04, 1.5);
+      this.chime(notes[i % notes.length], 0.06, 1.5);
     },
     finalChord() {
       if (!this.ready || this.muted) return;
-      [62, 66, 69, 74, 78, 81].forEach((m, i) => this.chime(m, i === 0 ? 0.075 : 0.05, 2.8, i * 0.075));
-      this.chime(50, 0.07, 3.2);
+      [62, 66, 69, 74, 78, 81].forEach((m, i) => this.chime(m, i === 0 ? 0.1 : 0.075, 2.8, i * 0.075));
+      this.chime(50, 0.095, 3.2);
     },
     tap() {
       if (!this.ready || this.muted) return;
-      this.tick(0.035);
-      this.chime(62, 0.04, 0.6);
+      this.tick(0.045);
+      this.chime(62, 0.055, 0.6);
     }
   };
 
@@ -1543,11 +1587,11 @@ button { font: inherit; color: inherit; }
     if (!audioEv.title && t >= FINAL_TITLE) { audioEv.title = true; Sound.chime(74, 0.07, 1.8); }
     if (!audioEv.love && t >= FINAL_LOVE) { audioEv.love = true; Sound.chime(78, 0.07, 1.8); }
     if (titleCount > audioEv.tc) {
-      if (titleCount - audioEv.tc < 6 && titleCount % 2 === 0) Sound.tick(0.02);
+      if (titleCount - audioEv.tc < 6 && titleCount % 2 === 0) Sound.tick(0.028);
       audioEv.tc = titleCount;
     }
     if (loveCount > audioEv.lc) {
-      if (loveCount - audioEv.lc < 6 && loveCount % 2 === 0) Sound.tick(0.02);
+      if (loveCount - audioEv.lc < 6 && loveCount % 2 === 0) Sound.tick(0.028);
       audioEv.lc = loveCount;
     }
     if (!audioEv.chord && t > FINAL_LOVE + LOVE_TYPE_DUR + 0.25) {
@@ -1691,7 +1735,7 @@ button { font: inherit; color: inherit; }
       if (run !== S.introRun || S.scene !== 'intro') return;
       if (isFast()) { el.textContent = text; autoScroll(); return; }
       el.textContent += chars[i++];
-      if (i % 3 === 0) Sound.tick(0.018);
+      if (i % 3 === 0) Sound.tick(0.028);
       autoScroll();
       await sleep(speed);
     }
@@ -1723,7 +1767,7 @@ button { font: inherit; color: inherit; }
         }
         const ch = seg.chars[i++];
         span.appendChild(document.createTextNode(ch));
-        if (i % 3 === 0) Sound.tick(0.017);
+        if (i % 3 === 0) Sound.tick(0.026);
         autoScroll();
         let delay = 17;
         if (ch === ' ') delay = 12;
@@ -1767,7 +1811,7 @@ button { font: inherit; color: inherit; }
         break;
       }
       appendBootRow(i, false, 0);
-      Sound.ok(74 + i * 2, 0.035);
+      Sound.ok(74 + i * 2, 0.05);
       autoScroll();
       await sleep([125, 140, 135, 150][i] || 140);
     }
@@ -1786,7 +1830,7 @@ button { font: inherit; color: inherit; }
     if (!alive()) return;
     setBootRow(handsRow, loaded ? '[ OK ]' : '[ -- ]', loaded ? 'love / random / photo' : 'фото');
     setBootRow(heartRow, '[ OK ]', '96 языков');
-    Sound.ok(84, 0.035);
+    Sound.ok(84, 0.05);
     autoScroll();
     await sleep(introState.fast.boot ? 25 : 80);
     if (!alive()) return;
@@ -1810,7 +1854,7 @@ button { font: inherit; color: inherit; }
     autoScroll();
     await typeLetter(run, alive);
     if (!alive()) return;
-    Sound.chime(74, 0.05, 1.7);
+    Sound.chime(74, 0.075, 1.7);
 
     introState.phase = 'pause';
     await sleep(1000);
@@ -1832,7 +1876,7 @@ button { font: inherit; color: inherit; }
     note.innerHTML = '<span class="note-heart">&gt;</span> запуск сцены...';
     els.afterLine.appendChild(note);
     autoScroll();
-    Sound.chime(69, 0.045, 1.4);
+    Sound.chime(69, 0.065, 1.4);
     await sleep(introState.fast.outro ? 180 : 480);
     if (!alive()) return;
     introState.phase = 'done';
@@ -1876,6 +1920,7 @@ button { font: inherit; color: inherit; }
     S.introRun++;
     introState.phase = 'done';
     els.intro.classList.add('leaving');
+    Sound.updateHint();
     const token = ++S.transitionToken;
     await ensureAssets();
     if (token !== S.transitionToken || S.scene !== 'entering') return;
@@ -1906,7 +1951,11 @@ button { font: inherit; color: inherit; }
   function bindEvents() {
     const unlockAudio = () => { Sound.unlock(); };
     window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('pointerup', unlockAudio, { capture: true, passive: true });
     window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('click', unlockAudio, { capture: true, passive: true });
+    window.addEventListener('mousedown', unlockAudio, { capture: true, passive: true });
     window.addEventListener('keydown', unlockAudio, { capture: true });
 
     els.intro.addEventListener('click', (e) => {
@@ -2050,13 +2099,22 @@ button { font: inherit; color: inherit; }
         S.sceneT = t || 0;
         els.intro.classList.add('hidden');
         els.intro.classList.remove('leaving');
+        Sound.updateHint();
         updateDOMState();
         schedulePrebuild();
       },
       restart: replayFull,
       cycleMode: cycleMaterial,
       get quality() { return perf.level; },
-      get audio() { return { state: Sound.ctx ? Sound.ctx.state : 'none', ready: Sound.ready, muted: Sound.muted, started: Sound.musicStarted }; }
+      get audio() { return { state: Sound.ctx ? Sound.ctx.state : 'none', ready: Sound.ready, muted: Sound.muted, started: Sound.musicStarted }; },
+      get audioLevel() {
+        if (!Sound.analyser) return { rms: 0, peak: 0 };
+        const buf = new Float32Array(Sound.analyser.fftSize);
+        Sound.analyser.getFloatTimeDomainData(buf);
+        let sum = 0, peak = 0;
+        for (let i = 0; i < buf.length; i++) { const v = buf[i]; sum += v * v; if (Math.abs(v) > peak) peak = Math.abs(v); }
+        return { rms: +Math.sqrt(sum / buf.length).toFixed(4), peak: +peak.toFixed(4) };
+      }
     };
   }
 

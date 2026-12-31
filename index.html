@@ -8,20 +8,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Для Даши">
+  <meta name="apple-mobile-web-app-title" content="DASHA_OS">
   <meta name="format-detection" content="telephone=no">
-  <meta name="description" content="С Новым Годом, Даша. Терминал, код и сердце из слов.">
-  <meta property="og:type" content="website">
-  <meta property="og:locale" content="ru_RU">
-  <meta property="og:url" content="https://anarchist911.github.io/DASHA_PRESENT/">
-  <meta property="og:title" content="Для Даши — С Новым Годом">
-  <meta property="og:description" content="Терминал, руки из кода и сердце из 96 языков. Нажми, чтобы открыть.">
-  <meta property="og:image" content="https://anarchist911.github.io/DASHA_PRESENT/preview.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Чёрный терминал: сердце из переводов и строки «С Новым Годом», «Я тебя люблю»">
-  <meta name="twitter:card" content="summary_large_image">
-  <title>Для Даши — С Новым Годом</title>
+  <title>DASHA_OS</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23000'/%3E%3Ctext x='10' y='72' font-family='monospace' font-size='64' fill='%23a8e6b2'%3E%3E%3C/text%3E%3C/svg%3E">
   <style>
 :root {
@@ -336,12 +325,12 @@ button { font: inherit; color: inherit; }
       </div>
     </section>
 
-    <div id="scenePrompt" aria-hidden="true"><span class="sp-user">dasha@local</span> <span class="sp-dim">~</span> <span class="sp-dim">%</span> hands --mode <span id="promptMode">love</span><span class="sp-comment">  # tap: next</span></div>
+    <div id="scenePrompt" aria-hidden="true"><span class="sp-user">dasha@local</span> <span class="sp-dim">~</span> <span class="sp-dim">%</span> hands --mode <span id="promptMode"></span><span class="sp-comment">  # tap: next</span></div>
 
-    <section id="final" aria-label="С Новым Годом">
+    <section id="final" aria-label="Финал">
       <div class="final-copy" id="finalCopy">
-        <h1 id="nyTitle" class="final-line" aria-label="С Новым Годом"><span class="prompt-mark" aria-hidden="true">&gt;</span><span id="nyTyped" class="typed"></span><span id="titleCursor" class="cursor-f" aria-hidden="true"></span></h1>
-        <p id="loveLine" class="final-line" aria-label="Я тебя люблю ♥"><span class="prompt-mark" aria-hidden="true">&gt;</span><span id="loveTyped" class="typed"></span><span id="loveHeart" class="final-heart" aria-hidden="true">♥</span><span id="loveCursor" class="cursor-f" aria-hidden="true"></span></p>
+        <h1 id="nyTitle" class="final-line"><span class="prompt-mark" aria-hidden="true">&gt;</span><span id="nyTyped" class="typed"></span><span id="titleCursor" class="cursor-f" aria-hidden="true"></span></h1>
+        <p id="loveLine" class="final-line"><span class="prompt-mark" aria-hidden="true">&gt;</span><span id="loveTyped" class="typed"></span><span id="loveHeart" class="final-heart" aria-hidden="true"></span><span id="loveCursor" class="cursor-f" aria-hidden="true"></span></p>
       </div>
     </section>
 
@@ -377,7 +366,8 @@ button { font: inherit; color: inherit; }
     { text: ' и дорожу тобой, и я рад, что наконец-то нашёл человека, с которым проживу до самой старости. ', para: true },
     { text: 'Желаю тебе, чтобы в 2027 исполнилось всё, что ты захочешь, чтобы в классе, а в будущем и в колледже у тебя были прекрасные взаимоотношения. ', para: true },
     { text: 'С Новым Годом', cls: 'gold' },
-    { text: ' тебя, моё солнышко, ' },
+    { text: ' тебя, моё солнышко. ', para: true },
+    { text: 'Я ' },
     { text: 'люблю тебя', cls: 'rose' },
     { text: ' ' },
     { text: '❤️', cls: 'emoji' }
@@ -833,7 +823,7 @@ button { font: inherit; color: inherit; }
     letter: $('letter'), cursor: $('cursor'), afterLine: $('afterLine'),
     scenePrompt: $('scenePrompt'), promptMode: $('promptMode'),
     final: $('final'), finalCopy: $('finalCopy'), nyTitle: $('nyTitle'), nyTyped: $('nyTyped'),
-    titleCursor: $('titleCursor'), loveLine: $('loveLine'), loveTyped: $('loveTyped'), loveCursor: $('loveCursor'),
+    titleCursor: $('titleCursor'), loveLine: $('loveLine'), loveTyped: $('loveTyped'), loveHeart: $('loveHeart'), loveCursor: $('loveCursor'),
     scene: $('scene')
   };
   const canvas = els.scene;
@@ -2024,6 +2014,7 @@ button { font: inherit; color: inherit; }
     setupCanvas();
     PAGE_ROWS = LANG_PAGES.map((phrases, i) => buildHeartRows(phrases, i));
     syncPrompt();
+    els.loveHeart.textContent = '♥';
     els.nyTyped._n = -1;
     els.loveTyped._n = -1;
     positionFinalCopy();
